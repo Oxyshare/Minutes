@@ -1,0 +1,200 @@
+local Device = require("device")
+local Geom = require("ui/geometry")
+local UIManager = require("ui/uimanager")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local InfoMessage = require("ui/widget/infomessage")
+local logger = require("logger")
+local Face = require("k3face")
+local Power = require("k3power")
+local Radio = require("k3radio")
+local Screen = Device.screen
+
+local Plugin = WidgetContainer:extend{ name = "k3clock", is_doc_only = false }
+local Clock = WidgetContainer:extend{ name = "k3clock_view", modal = true, covers_fullscreen = true }
+local function message(text)
+    UIManager:show(InfoMessage:new{ text = text })
+end
+
+local function sameHour(a, b)
+    return a and a.year == b.year and a.month == b.month and a.day == b.day
+        and a.hour == b.hour and a.isdst == b.isdst
+end
+
+local function battery()
+    local ok,level = pcall(function() return Device:getPowerDevice():getCapacity() end)
+    if ok and type(level) == "number" and level >= 0 and level <= 100 then
+        return tostring(level).."%"
+    end
+    return "未知"
+end
+
+function Clock:init()
+    self.radios = {}
+    self.startLevel = battery()
+    self.started = os.time()
+    self.analog = G_reader_settings:readSetting("k3clock_analog") == true
+    local r = G_reader_settings:readSetting("k3clock_turn")
+    self.turn = (r == 1 or r == 2 or r == 3) and r or 0
+    self.tick = function() self:updateTime(false) end
+    self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    self.face = Face.new(self.asset_path, self.dimen.w, self.dimen.h)
+    self.time = os.date("*t")
+    self.face:draw(self.time, self.analog, self.turn)
+end
+
+function Clock:paintTo(bb, x, y)
+    if self.closed then return end
+    local patch = self.patch
+    self.patch = nil
+    -- Only the next ordinary minute paint can reuse the previous screen.
+    -- Exposing a covered clock, switching buffers or a second paint needs all pixels.
+    local top = UIManager.getTopmostVisibleWidget and UIManager:getTopmostVisibleWidget() == self
+    if patch and self.visible and top and self.target == bb and x == 0 and y == 0 then
+        bb:blitFrom(self.face.canvas, patch.x, patch.y, patch.x, patch.y, patch.w, patch.h)
+    else
+        bb:blitFrom(self.face.canvas, x, y, 0, 0, self.dimen.w, self.dimen.h)
+    end
+    self.visible = top
+    self.target = bb
+end
+
+function Clock:updateTime(force)
+    if self.closed or self.paused then return end
+    UIManager:unschedule(self.tick)
+    local now = os.date("*t")
+    -- Schedule from the wall clock before drawing. Don't accumulate rendering time.
+    UIManager:scheduleIn(math.max(1, 60-now.sec), self.tick)
+    local full = force or not sameHour(self.time,now)
+    if not full and self.time.min == now.min then return end
+    local previous
+    if not full and not self.patch then previous = self.time end
+    local ok, rect = pcall(self.face.draw, self.face, now, self.analog, self.turn, previous)
+    if not ok then
+        logger.err("k3clock draw",rect)
+        UIManager:close(self,"full")
+        message("绘制失败，已退出时钟。请检查插件文件。")
+        return
+    end
+    self.time = now
+    self.patch = rect
+    if full then
+        UIManager:setDirty(self,"full")
+    elseif rect then
+        UIManager:setDirty(self,"ui",Geom:new(rect))
+    else
+        UIManager:setDirty(self,"ui",self.dimen)
+    end
+end
+
+function Clock:onShow()
+    local warning
+    self.power, warning = Power.acquire()
+    self:updateTime(false)
+    if warning then message(warning) end
+end
+
+function Clock:wireless()
+    if next(self.radios) then
+        message(Radio.restore(self.radios) or "已恢复本次关闭的无线开关。")
+        return
+    end
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = "暂时关闭 Wi-Fi 和 3G？网络连接将中断。再次按 W 或正常退出时尝试恢复。若异常退出，请手动核对无线设置。",
+        ok_text = "关闭无线", cancel_text = "取消",
+        ok_callback = function()
+            if not self.closed then message(Radio.off(self.radios)) end
+        end,
+    })
+end
+
+function Clock:onKeyPress(key)
+    if key.Back or key.Home or key.Q then
+        UIManager:close(self,"full")
+    elseif key.Press or key[" "] then
+        self.analog = not self.analog
+        G_reader_settings:saveSetting("k3clock_analog",self.analog)
+        self:updateTime(true)
+    elseif key.R or key.L then
+        self.turn = (self.turn + (key.R and 1 or -1)) % 4
+        G_reader_settings:saveSetting("k3clock_turn",self.turn)
+        self:updateTime(true)
+    elseif key.F then
+        self:updateTime(true)
+    elseif key.W then
+        self:wireless()
+    elseif key.B then
+        local elapsed = math.floor(math.max(0,os.difftime(os.time(),self.started))/60)
+        message("本次运行 "..math.floor(elapsed/60).." 小时 "..(elapsed%60).." 分钟\n启动电量 "..self.startLevel.."　当前电量 "..battery().."\n电量来自系统，充电会影响对比。")
+    elseif key.H or key.Menu then
+        message("纸上时钟 K3 · 节能版\n\n中键 / 空格　切换表盘\nR / L　顺时针 / 逆时针旋转\nF　全屏刷新\nW　临时关闭或恢复无线\nB　查看本次运行时间与电量\nBack / Q　退出时钟\n\n退出时钟后再休眠或连接电脑。")
+    end
+    return true
+end
+
+function Clock:onKeyRepeat() return true end
+function Clock:onKeyRelease() return true end
+
+function Clock:onSuspend()
+    self.paused = true
+    UIManager:unschedule(self.tick)
+end
+
+function Clock:onResume()
+    self.paused = false
+    self:updateTime(true)
+end
+
+function Clock:onCloseWidget()
+    if self.closed then return end
+    self.closed = true
+    UIManager:unschedule(self.tick)
+    local warning = Radio.restore(self.radios)
+    local restored = Power.release(self.power)
+    self.face:free()
+    self.owner.clock = nil
+    if not restored then
+        logger.err("k3clock: could not restore automatic screensaver")
+        warning = "恢复自动锁屏失败。请打开 KOReader 的 Keep alive，再选关闭，或重启 Kindle。"..(warning or "")
+    end
+    if warning then UIManager:nextTick(function() message(warning) end) end
+end
+
+function Clock:onClose()
+    if not self.closed then UIManager:close(self,"full") end
+end
+
+function Plugin:init()
+    self.ui.menu:registerToMainMenu(self)
+end
+
+function Plugin:openClock()
+    if self.clock then return end
+    local w,h = Screen:getWidth(),Screen:getHeight()
+    if not Device:isKindle() or not ((w == 600 and h == 800) or (w == 800 and h == 600)) then
+        message("纸上时钟 K3 · 节能版 适用于 600 × 800 的 Kindle Keyboard。")
+        return
+    end
+    local ok, clock = pcall(Clock.new, Clock, { owner = self, asset_path = self.path or "plugins/k3clock.koplugin" })
+    if not ok then
+        logger.err("k3clock startup",clock)
+        message("时钟加载失败。请检查 k3clock.koplugin 目录及 art.gray 是否完整。")
+        return
+    end
+    self.clock = clock
+    UIManager:show(clock,"full")
+end
+
+function Plugin:addToMainMenu(items)
+    items.k3clock = {
+        text = "纸上时钟 K3 · 节能版",
+        sorting_hint = "more_tools",
+        callback = function() self:openClock() end,
+    }
+end
+
+function Plugin:onCloseWidget()
+    if self.clock then self.clock:onClose() end
+end
+
+return Plugin
