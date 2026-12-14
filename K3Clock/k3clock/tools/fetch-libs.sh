@@ -9,7 +9,7 @@ case "$release" in
     *) exit 2 ;;
 esac
 mkdir -p "$target/ffi" "$target/frontend/device" "$target/frontend/ui/widget/container"
-for file in device/key ui/uimanager ui/widget/eventlistener ui/widget/widget ui/widget/container/widgetcontainer ui/geometry ui/event optmath; do
+for file in device/key ui/time ui/uimanager ui/widget/eventlistener ui/widget/widget ui/widget/container/widgetcontainer ui/geometry ui/event optmath; do
     curl -fsSL --retry 2 "https://raw.githubusercontent.com/koreader/koreader/$release/frontend/$file.lua" -o "$target/frontend/$file.lua"
 done
 curl -fsSL --retry 2 "https://raw.githubusercontent.com/koreader/koreader-base/$base/ffi/blitbuffer.lua" -o "$target/ffi/blitbuffer.lua"

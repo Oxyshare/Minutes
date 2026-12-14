@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>纸上时钟 K3 · 节能版 · 离线安装</title>
+<title>纸上时钟 K3 · 精准走时版 · 离线安装</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#172234;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif}
 main{background:white;max-width:640px;margin:clamp(20px,9vh,90px) auto;padding:clamp(20px,6vw,44px);border-radius:16px;box-shadow:0 6px 26px #0f294511}
@@ -16,7 +16,7 @@ button:hover{background:#0c54c3}button:disabled{opacity:.6;cursor:wait}button.se
 </style>
 <main>
 <header><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="24" fill="none" stroke="#172234" stroke-width="3"/><path d="M16 20L27 27L41 14" stroke="#172234" stroke-width="4" fill="none"/><circle cx="27" cy="27" r="3" fill="#1668df"/></svg>
-<div><h1>纸上时钟 K3 · 节能版</h1><small>Kindle Keyboard · KOReader 离线安装</small></div></header>
+<div><h1>纸上时钟 K3 · 精准走时版</h1><small>2.1.0 · 支持从 1.0 和 2.0 离线升级</small></div></header>
 <ol>
 <li>退出 Kindle 上的 KOReader，用 USB 数据线连接电脑。</li>
 <li>在 Kindle 盘中选中已有的 <b>koreader</b> 文件夹，里面应有 <code>reader.lua</code> 和 <code>plugins</code>。</li>
@@ -46,7 +46,7 @@ async function check(folder,spec){
  if(!handle)return false;
  const f=await handle.getFile();
  const sha=f.size<=2097152 ? await digest(await f.arrayBuffer()) : null;
- if(spec.previous && sha===spec.previous && sha!==spec.sha)return false;
+ if(spec.previous && spec.previous.includes(sha) && sha!==spec.sha)return false;
  if(f.size!==spec.size || sha!==spec.sha)
   throw Error('文件 '+spec.name+' 与安装包不一致。已停止，请先备份原插件并将旧插件目录移出 plugins，再重试。');
  return true;
@@ -60,7 +60,7 @@ async function inspect(root){
  for(const spec of files)if(!folder || !await check(folder,spec))missing.push(spec);
  return {plugins,folder,missing};
 }
-const done='9 个插件文件已全部校验通过。\n请安全弹出 Kindle，断开数据线，启动 KOReader，打开「工具 → 更多工具 → 纸上时钟 K3 · 节能版」。\n中键切换表盘，W 临时关闭无线，B 查看电量，Back 退出。';
+const done='11 个插件文件已全部校验通过。\n请安全弹出 Kindle，断开数据线，启动 KOReader，打开「工具 → 更多工具 → 纸上时钟 K3 · 精准走时版」。\nT 校时与每日补偿，B 查看时刻和电量，Back 退出。';
 function report(e){
  reset();
  const map={NotAllowedError:'没有文件夹读写权限。请重新选择并允许访问。',SecurityError:'浏览器限制了文件访问。请将本页保存到电脑后，用新版 Chrome 或 Edge 单独打开。',NoModificationAllowedError:'设备可能只读或文件被占用。请退出 KOReader 后重试。',QuotaExceededError:'设备可用空间不足。',TypeMismatchError:'所选目录中的同名文件或文件夹类型不正确，请检查目标目录。'};

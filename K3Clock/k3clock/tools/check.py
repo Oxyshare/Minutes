@@ -23,6 +23,18 @@ local BB = require("ffi/blitbuffer")
 local Face = require("k3face")
 local f = Face.new("k3clock.koplugin",600,800)
 local last,face,turn
+function calibration(turn)
+    require("k3panel").draw(f,turn,{hour=10,min=9,sec=0,rate=20,field=turn%2==0 and 2 or 4})
+    local screen=BB.new(600,800,BB.TYPE_BB4)
+    screen:setInverse(1)
+    screen:blitFrom(f.canvas,0,0,0,0,600,800)
+    local out=BB.new(600,800,BB.TYPE_BB8)
+    out:blitFrom(screen,0,0,0,0,600,800)
+    local data=BB.tostring(out)
+    out:free()
+    screen:free()
+    return data
+end
 function render(analog, rotation, year, month, day, hour, minute)
     local stamp = os.time{year=year,month=month,day=day,hour=hour,min=minute,sec=0}
     local old
@@ -46,6 +58,14 @@ def render(analog,rotation,stamp=(2026,12,14,10,8)):
     data,x,y,w,h = lua.globals().render(analog,rotation,*stamp)
     return Image.frombytes("L",(600,800),data), (x,y,x+w,y+h)
 
+for turn in range(4):
+    data = lua.globals().calibration(turn)
+    preview = Image.frombytes("L",(600,800), data).rotate(90*turn,expand=True)
+    path = ROOT / "preview" / ("calibration-wide.png" if turn%2 else "calibration.png")
+    if turn < 2:
+        preview.save(path)
+    else:
+        assert ImageChops.difference(preview,Image.open(path)).getbbox() is None
 for analog, name in enumerate(["digital","analog"]):
     for turn in range(4):
         image, box = render(bool(analog),turn)
@@ -57,6 +77,7 @@ for analog, name in enumerate(["digital","analog"]):
 print("Rotation and BB4 rendering OK")
 if "--bench" in sys.argv:
     lua.execute((ROOT / "tools/benchmark.lua").read_bytes())
+lua.execute((ROOT / "tools/hostclock.lua").read_bytes())
 lua.execute((ROOT / "tools/integration.lua").read_bytes())
 lua.execute((ROOT / "tools/equivalence.lua").read_bytes())
 # A partial refresh is valid only if every changed pixel is inside its bounds.

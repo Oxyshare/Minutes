@@ -61,6 +61,21 @@ for i in range(60):
         center(dial,num,274+207*sin(a),274-207*cos(a))
 items["dial"] = shrink(dial)
 
+# Rasterize fixed Chinese labels with their native spacing and baseline.
+for name, text, px in [
+    ("title","离线校时",37), ("local","仅调整时钟显示",23),
+    ("hour","时",26), ("minute","分",26), ("second","秒",26),
+    ("drift","每日补偿",30), ("unit","秒 / 天",24),
+    ("sign","走慢用正值，走快用负值",24),
+    ("adjust","左右选项    上下调整    翻页键快速调整",23),
+    ("set","标准时间到达上方时刻时，按中键同步",25),
+    ("save","S  只存补偿",24), ("cancel","Back  取消",24), ("clear","X  重置",24),
+    ("reset","再按 X 清除校时与补偿，其他键取消",24),
+    ("hint","两分钟无操作将取消本次修改",21),
+]:
+    items[name] = shrink(label(text,px,True))
+for ch in "+-.":
+    items["64"+ch] = shrink(label(ch,64))
 width = 1024
 x = y = row = 0
 positions = {}

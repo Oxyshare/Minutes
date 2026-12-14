@@ -2,10 +2,17 @@
 
 ## 运行结构
 
-- `main.lua` 注册工具菜单，处理 KeyPress 事件、偏好、定时器以及关闭和恢复。采用系统本地时间，每次按剩余秒数调度。正常精度受系统时钟、整数秒和事件循环延迟影响。插件通过画布旋转实现四个方向，保留 KOReader 的屏幕设置。
+- `main.lua` 注册工具菜单，处理 KeyPress 事件、偏好、定时器以及关闭和恢复。采用系统本地时间和已保存的校时参数，按校正后的剩余时间调度。插件通过画布旋转实现四个方向，保留 KOReader 的屏幕设置。
 - `k3face.lua` 在 BB8 内存画布上绘制，交由 KOReader 转换到 Kindle 屏幕。数字盘局刷分钟的个位或两位，指针盘局刷新旧指针及轴心的包围矩形。边界按 4 像素对齐。切换和跨小时请求全刷，普通换分使用 ui 区域更新，避免触发阅读翻页累计全刷。
 - `k3power.lua` 协调 PluginShare 和 powerd，仅读取及设置 preventScreenSaver。老固件不可读时的回退行为见使用说明。
-- `k3art.lua` 与 `art.gray` 是图集坐标和像素数据。原始图集 1024 × 1277，约 1.25 MiB，工作画布另占约 0.46 MiB。加载时会额外产生临时字符串。没有整套字体或联网资源依赖。
+- `k3art.lua` 与 `art.gray` 是图集坐标和像素数据。原始图集 1024 × 1346，约 1.31 MiB，工作画布另占约 0.46 MiB。加载时会额外产生临时字符串。没有整套字体或联网资源依赖。
+
+## 2.1 走时验证
+
+- `tools/hostclock.lua` 在 64 位 Linux 使用两个 KOReader 版本各自的 [ui/time](https://github.com/koreader/koreader/blob/v2026.07.1/frontend/ui/time.lua) 和实际系统时钟，检查实时时间、单调时钟及整秒降级。设备端仍取决于 Kindle 内核和事件循环。
+- `tools/integration.lua` 通过模拟按键和系统时钟检查 T 进入、中键同步、S 只改时速、取消、重置、超时、恢复、持久化、系统跳时和异常设置。覆盖上一天闰日和下一年元旦。
+- 固定非整秒起点，在每天 −60、−2、0、+2、+60 秒五档补偿下，各检查 1,440 个调度计算点，合计 7,200 个。验证计算出的延时换算回显示时间后落在整分钟起点至约 1.001 毫秒之间，容差包含浮点误差及补偿倍率。该检查不包含实际按键、系统调度与面板耗时。
+- `tools/check.py` 检查四方向校时界面经反色 4 位灰度读回的画面。另用首版算法对照 3,120 帧日常表盘，确认节能版绘制逻辑未退化。
 
 ## 2.0 与首版对照
 
@@ -53,7 +60,7 @@ python tools/package.py
 python ../k3installer/build.py
 ```
 
-安装页测试使用 Node、Playwright、Chromium 和 unzip，执行 `node ../k3installer/check.cjs`。浏览器测试以本机地址载入页面，用浏览器私有目录代替 USB 盘，覆盖新装、重复安装、旧版升级和未知改动保护。未实测真实 USB 权限弹窗。
+安装页测试使用 Node、Playwright、Chromium 和 unzip，执行 `node ../k3installer/check.cjs`。浏览器测试以本机地址载入页面，用浏览器私有目录代替 USB 盘，覆盖新装、重复安装、从 1.0 和 2.0 升级及未知改动保护。未实测真实 USB 权限弹窗。
 
 图集已包含在插件内。仅在修改字形或刻度时才需另备字体并运行 `python tools/assets.py BarlowCondensed-Medium.ttf NotoSansCJK-Regular.ttc`。字形来源为 [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) 和 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)，许可说明随插件提供。
 

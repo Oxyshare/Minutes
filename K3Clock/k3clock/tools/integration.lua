@@ -20,11 +20,12 @@ local screen = {
 }
 screen.bb:setInverse(1)
 local log = {}
+local editing = false
 local function logRefresh(mode)
     return function(_,x,y,w,h)
         log[#log+1] = mode
         assert(x >= 0 and y >= 0 and x+w <= screen:getWidth() and y+h <= screen:getHeight())
-        if mode == "full" then assert(w*h == 480000) else assert(w*h < 480000) end
+        if mode == "full" or editing then assert(w*h == 480000) else assert(w*h < 480000) end
     end
 end
 screen.refreshFull = logRefresh("full")
@@ -34,7 +35,12 @@ loaded["device"] = { input={}, screen=screen, _UIManagerReady=noop, isKindle=fun
 loaded["logger"] = { dbg=noop, info=noop, err=function(...) print("logger",...) end }
 loaded["util"] = {}
 loaded["gettext"] = function(s) return s end
-loaded["ui/time"] = { now=function() return t end, s=function(s) return s end }
+local skew = 0
+loaded["ui/time"] = {
+    now=function() return t end, s=function(s) return s end,
+    realtime=function() return (t+skew)*1000000 end,
+    monotonic=function() return t*1000000 end, to_s=function(us) return us/1000000 end,
+}
 loaded["ui/hook_container"] = { new=function() return {} end }
 loaded["dbg"].v = noop
 local share = {}
@@ -61,7 +67,7 @@ local p = Plugin:new{path="k3clock.koplugin",ui={menu={registerToMainMenu=functi
 local function paint(mode)
     local before = #log
     local patch = p.clock and p.clock.patch
-    if mode == "ui" then assert(patch and patch.w*patch.h < 480000) end
+    if mode == "ui" and not editing then assert(patch and patch.w*patch.h < 480000) end
     UI:_repaint()
     if p.clock then
         local expected = BB.new(600,800,BB.TYPE_BB4)
@@ -197,6 +203,110 @@ blocked=nil
 assert(not Radio.restore(owned) and not next(owned) and radio.wifid==1)
 io.popen,os.execute=popen,execute
 print("Radio and battery mocks OK: confirm/cancel, restore, partial failure, unavailable radio and no periodic sampling")
+
+-- Calibration controls use the same UI event path as a physical key.
+settings.k3clock_analog=false
+settings.k3clock_turn=0
+screen.bb:setRotation(0)
+t = os.time{year=2027,month=12,day=31,hour=23,min=59,sec=23}+.786
+launch()
+local function near(a,b,tol) assert(math.abs(a-b)<tol,tostring(a).." vs "..tostring(b)) end
+near(UI:getNextTaskTime(),36.214,.0011)
+local function open()
+    editing=true
+    press("T")
+    assert(p.clock.editor and UI:getNextTaskTime()==120 and #UI._task_queue==1)
+end
+local function finish(k)
+    editing=false
+    press(k)
+    assert(not p.clock.editor and #UI._task_queue==1)
+end
+open()
+assert(p.clock.editor.hour==0 and p.clock.editor.min==0)
+press("Up","ui")
+finish("Back")
+assert(not settings.k3clock_calibration)
+open()
+press("Left","ui")
+press("RPgFwd","ui")
+press("LPgFwd","ui")
+assert(p.clock.editor.rate==20)
+t=t+34
+finish("Press")
+local c=settings.k3clock_calibration
+near(c.offset,2.214,.00001)
+assert(c.rate==20 and p.clock.time.year==2028 and p.clock.time.min==0 and p.clock.time.hour==0)
+near(UI:getNextTaskTime(),60/(1+2/86400),.0011)
+press("Q")
+launch()
+assert(p.clock.source:rate()==20 and p.clock.time.year==2028)
+t=t+7*86400
+local oldOffset=p.clock.source:offset(t)
+near(oldOffset,16.214,.00001)
+open()
+press("Left","ui")
+press("Down","ui")
+finish("S")
+near(p.clock.source:offset(t),oldOffset,.00001)
+assert(p.clock.source:rate()==19)
+open()
+press("X","ui")
+press("Up","ui")
+assert(not p.clock.editor.reset and p.clock.editor.rate==19)
+t=t+120
+editing=false
+UI:_checkTasks()
+paint("full")
+assert(p.clock.source:rate()==19 and not p.clock.editor)
+open()
+press("X","ui")
+finish("X")
+assert(p.clock.source:rate()==0 and p.clock.source:offset(t)==0)
+open()
+UI:broadcastEvent(Event:new("Suspend"))
+assert(not p.clock.editor and #UI._task_queue==0)
+editing=false
+t=t+222
+UI:broadcastEvent(Event:new("Resume"))
+paint("full")
+assert(#UI._task_queue==1)
+press("Q")
+local ClockTime = require("k3time")
+local clock = ClockTime.new()
+local afterMidnight=os.time{year=2028,month=3,day=1,hour=0,min=0,sec=1}
+assert(clock:sync(afterMidnight,{hour=23,min=59,sec=59,rate=-20}))
+assert(clock:frame(afterMidnight).day==29)
+near(clock:offset(afterMidnight+86400*7),-16,.000001)
+clock:sample()
+skew=30
+local raw,reset = clock:sample()
+assert(reset and clock:offset(raw)==0 and clock:rate()==-20)
+skew=0
+raw,reset=clock:sample()
+assert(reset and clock:offset(raw)==0)
+local panel=require("k3panel")
+local e={field=4,rate=599}
+panel.adjust(e,{LPgFwd=true})
+assert(e.rate==600)
+e.rate=-598
+panel.adjust(e,{RPgBack=true})
+assert(e.rate==-600)
+settings.k3clock_calibration={base=1,rate=0/0,offset="bad"}
+assert(ClockTime.new().cal==nil)
+for _,rate in ipairs({-600,-20,0,20,600}) do
+    local anchor=afterMidnight+.123
+    clock:save(anchor,-1.5,rate)
+    for i=0,1439 do
+        local at=anchor+i*60
+        local corrected=at+clock:offset(at)
+        local _,wait=clock:frame(at)
+        local target=(math.floor(corrected/60)+1)*60
+        local error=at+wait+clock:offset(at+wait)-target
+        assert(error>=-.000001 and error<.001002)
+    end
+end
+print("Calibration OK: keys, resume, cancel, timeout, reset, persistence, leap day, year change, jumps and 7200 minute deadlines")
 
 local power = require("k3power")
 share.keepalive,share.pause_auto_suspend=nil,nil
