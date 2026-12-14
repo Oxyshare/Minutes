@@ -4,6 +4,15 @@
 
 ![数字盘与指针盘的灰度渲染预览](k3clock/preview/pair.png)
 
+## 选择版本
+
+| 版本 | 适用场景 | 安装包 |
+| --- | --- | --- |
+| [2.0.0 节能版](https://github.com/Oxyshare/Minutes/tree/k3clock-v2.0.0/K3Clock) | 推荐日常使用，可从初版升级 | [下载 ZIP](https://github.com/Oxyshare/Minutes/raw/refs/tags/k3clock-v2.0.0/K3Clock/K3Clock-Eco-install.zip) |
+| [1.0.0 初版](https://github.com/Oxyshare/Minutes/tree/k3clock-v1.0.0/K3Clock) | 对照测试、兼容性排查或回退 | [下载 ZIP](https://github.com/Oxyshare/Minutes/raw/refs/tags/k3clock-v1.0.0/K3Clock/K3Clock-install.zip) |
+
+查看[版本记录、各版离线安装器和回退步骤](CHANGELOG.md)及[下载文件校验值](SHA256SUMS)。
+
 ## 安装或升级
 
 1. 退出 KOReader，用 USB 数据线连接电脑。
