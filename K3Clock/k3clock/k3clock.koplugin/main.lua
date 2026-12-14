@@ -202,7 +202,7 @@ function Clock:onKeyPress(key)
         local timing = string.format("按键时刻  %s  ·  每日 %+.1f 秒",os.date("%H:%M:%S",math.floor(adjusted)),self.source:rate()/10)
         message(timing.."\n本次运行 "..math.floor(elapsed/60).." 小时 "..(elapsed%60).." 分钟\n启动电量 "..self.startLevel.."　当前电量 "..battery().."\n电量来自系统，充电会影响对比。")
     elseif key.H or key.Menu then
-        message("纸上时钟 K3 · 精准走时版\n\n中键 / 空格　切换表盘\nR / L　顺时针 / 逆时针旋转\nT　校时与每日补偿\nF　全屏刷新\nW　临时关闭或恢复无线\nB　查看本次运行时间与电量\nBack / Q　退出时钟\n\n退出时钟后再休眠或连接电脑。")
+        message("纸上时钟 K3 v2.1.1\n\n中键 / 空格　切换表盘\nR / L　顺时针 / 逆时针旋转\nT　校时与每日补偿\nF　全屏刷新\nW　临时关闭或恢复无线\nB　查看本次运行时间与电量\nBack / Q　退出时钟\n\n退出时钟后再休眠或连接电脑。")
     end
     return true
 end
@@ -251,7 +251,7 @@ function Plugin:openClock()
     if self.clock then return end
     local w,h = Screen:getWidth(),Screen:getHeight()
     if not Device:isKindle() or not ((w == 600 and h == 800) or (w == 800 and h == 600)) then
-        message("纸上时钟 K3 · 精准走时版 适用于 600 × 800 的 Kindle Keyboard。")
+        message("纸上时钟 K3 适用于 600 × 800 的 Kindle Keyboard。")
         return
     end
     local ok, clock = pcall(Clock.new, Clock, { owner = self, asset_path = self.path or "plugins/k3clock.koplugin" })
@@ -266,7 +266,7 @@ end
 
 function Plugin:addToMainMenu(items)
     items.k3clock = {
-        text = "纸上时钟 K3 · 精准走时版",
+        text = "纸上时钟 K3",
         sorting_hint = "more_tools",
         callback = function() self:openClock() end,
     }

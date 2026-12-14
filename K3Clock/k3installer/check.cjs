@@ -7,12 +7,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const errors=[];
  page.on('pageerror',err=>errors.push(err.message));
  page.on('request',r=>{if(r.url()!=='http://localhost:3000/')errors.push(r.url())});
- await page.route('http://localhost:3000/',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync('../K3Clock-2.1.0-Setup.html')})); await page.goto('http://localhost:3000/');
+ await page.route('http://localhost:3000/',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync('../K3Clock-2.1.1-Setup.html')})); await page.goto('http://localhost:3000/');
+ assert.equal(await page.locator('h1').textContent(),'纸上时钟 K3');
+ assert.equal(await page.locator('header small').textContent(),'v2.1.1');
  await page.screenshot({path:'/tmp/k3setup.png'});
  assert(await page.locator('#pick').isEnabled());
  const previous=[];
  const unzip=(...args)=>require('node:child_process').execFileSync('unzip',args,{maxBuffer:2**21});
- for(const zip of ['v1.zip','v2.zip']){
+ for(const zip of ['v1.zip','v2.zip','../K3Clock-2.1.0-install.zip']){
    const files={};
    for(const entry of unzip('-Z1',zip).toString().trim().split('\n')){
      if(entry.startsWith('k3clock.koplugin/')){
@@ -57,7 +59,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.match(result.results[0],/未同时找到/);assert.match(result.results[1],/待写入 11/);
  assert.match(result.results[2],/全部校验通过/);assert.match(result.results[3],/已安装此版本/);
  assert.match(result.results[4],/待写入 8/);assert.match(result.results[5],/全部校验通过/);assert.match(result.results[6],/待写入 6/);assert.match(result.results[7],/全部校验通过/);
- assert.match(result.results[8],/不一致/);assert.equal(result.results[9],'different');
+ assert.match(result.results[8],/待写入 2 个文件/);assert.match(result.results[9],/全部校验通过/);
+ assert.match(result.results[9],/工具 → 更多工具 → 纸上时钟 K3」/);
+ assert.match(result.results[10],/不一致/);assert.equal(result.results[11],'different');
  const dir='../k3clock/k3clock.koplugin/';
  assert.equal(Object.keys(result.contents).length,11);
  for(const n of fs.readdirSync(dir)) assert.equal(result.contents[n],require('node:crypto').createHash('sha256').update(fs.readFileSync(dir+n)).digest('hex'));

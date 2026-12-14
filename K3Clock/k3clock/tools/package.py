@@ -3,11 +3,12 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 root = Path(__file__).resolve().parents[1]
 for kind in ("install", "source"):
-    out = root.parent / f"K3Clock-2.1.0-{kind}.zip"
+    out = root.parent / f"K3Clock-2.1.1-{kind}.zip"
     paths = sorted(p for p in root.rglob("*") if p.is_file() and not p.name.startswith(".") and "__pycache__" not in p.parts)
     if kind == "install":
         paths = [p for p in paths if p.parent.name=="k3clock.koplugin" or p.name=="README.md"]
     if kind=="source":
+        paths.append(root.parent / "K3Clock-2.1.0-install.zip")
         paths += sorted((root.parent/"k3installer").glob("*.*"))
     base = root if kind=="install" else root.parent
     with ZipFile(out, "w", ZIP_DEFLATED, compresslevel=9) as z:

@@ -7,14 +7,18 @@
 - `k3power.lua` 协调 PluginShare 和 powerd，仅读取及设置 preventScreenSaver。老固件不可读时的回退行为见使用说明。
 - `k3art.lua` 与 `art.gray` 是图集坐标和像素数据。原始图集 1024 × 1346，约 1.31 MiB，工作画布另占约 0.46 MiB。加载时会额外产生临时字符串。没有整套字体或联网资源依赖。
 
-## 2.1 走时验证
+## 名称与版本号
+
+集成测试核对插件管理页与工具菜单的名称，并检查帮助页的版本号。浏览器测试核对安装页的标题、独立版本号及安装后的菜单路径。
+
+## 走时验证
 
 - `tools/hostclock.lua` 在 64 位 Linux 使用两个 KOReader 版本各自的 [ui/time](https://github.com/koreader/koreader/blob/v2026.07.1/frontend/ui/time.lua) 和实际系统时钟，检查实时时间、单调时钟及整秒降级。设备端仍取决于 Kindle 内核和事件循环。
 - `tools/integration.lua` 通过模拟按键和系统时钟检查 T 进入、中键同步、S 只改时速、取消、重置、超时、恢复、持久化、系统跳时和异常设置。覆盖上一天闰日和下一年元旦。
 - 固定非整秒起点，在每天 −60、−2、0、+2、+60 秒五档补偿下，各检查 1,440 个调度计算点，合计 7,200 个。验证计算出的延时换算回显示时间后落在整分钟起点至约 1.001 毫秒之间，容差包含浮点误差及补偿倍率。该检查不包含实际按键、系统调度与面板耗时。
-- `tools/check.py` 检查四方向校时界面经反色 4 位灰度读回的画面。另用首版算法对照 3,120 帧日常表盘，确认节能版绘制逻辑未退化。
+- `tools/check.py` 检查四方向校时界面经反色 4 位灰度读回的画面。另用首版算法对照 3,120 帧日常表盘，确认局部绘制逻辑未退化。
 
-## 2.0 与首版对照
+## 渲染对照测试
 
 用首版的完整渲染器 `tools/face_v1.lua` 生成参考帧。新画布与只复制局部更新后的模拟屏幕分别和参考帧逐字节比对。每个方向检查数字盘 60 帧、指针盘 720 帧，合计 3,120 帧，每个 KOReader 版本独立通过。下表为普通换分的平均矩形面积，按 4 像素对齐，剔除整点和手动操作。
 
@@ -60,7 +64,7 @@ python tools/package.py
 python ../k3installer/build.py
 ```
 
-安装页测试使用 Node、Playwright、Chromium 和 unzip，执行 `node ../k3installer/check.cjs`。浏览器测试以本机地址载入页面，用浏览器私有目录代替 USB 盘，覆盖新装、重复安装、从 1.0 和 2.0 升级及未知改动保护。未实测真实 USB 权限弹窗。
+安装页测试使用 Node、Playwright、Chromium 和 unzip，执行 `node ../k3installer/check.cjs`。浏览器测试以本机地址载入页面，用浏览器私有目录代替 USB 盘，覆盖新装、重复安装、从 v1.0.0、v2.0.0 和 v2.1.0 升级及未知改动保护。未实测真实 USB 权限弹窗。
 
 图集已包含在插件内。仅在修改字形或刻度时才需另备字体并运行 `python tools/assets.py BarlowCondensed-Medium.ttf NotoSansCJK-Regular.ttc`。字形来源为 [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) 和 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)，许可说明随插件提供。
 

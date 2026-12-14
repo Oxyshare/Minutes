@@ -64,6 +64,10 @@ end
 local Plugin = dofile("k3clock.koplugin/main.lua")
 local menu = {}
 local p = Plugin:new{path="k3clock.koplugin",ui={menu={registerToMainMenu=function(_,plugin) plugin:addToMainMenu(menu) end}}}
+local meta = dofile("k3clock.koplugin/_meta.lua")
+assert(meta.fullname == "纸上时钟 K3" and menu.k3clock.text == meta.fullname)
+local version = assert(meta.description:match("^([^\n]+)"))
+assert(version == "v2.1.1")
 local function paint(mode)
     local before = #log
     local patch = p.clock and p.clock.patch
@@ -167,6 +171,7 @@ share.keepalive,share.pause_auto_suspend=nil,nil
 current=0
 launch()
 assert(reads==1 and #changes==0)
+assert(dialog("H").text:match("^([^\n]+)") == meta.fullname.." "..version)
 level=78
 local info=dialog("B")
 assert(info.text:find("80%%") and info.text:find("78%%") and reads==2)

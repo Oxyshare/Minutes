@@ -1,4 +1,4 @@
-# 纸上时钟 K3 · 精准走时版 2.1.0
+# 纸上时钟 K3 v2.1.1
 
 适用于已安装 KOReader 的 Kindle 3（Kindle Keyboard，600 × 800）。两种表盘都显示中文日期和星期，支持四向旋转、每分钟局部刷新和整点全刷。时钟离线运行，可单独校时并补偿每天的走时误差，不改动 Kindle 系统时间。
 
@@ -8,17 +8,18 @@
 
 | 版本 | 适用场景 | 安装包 |
 | --- | --- | --- |
-| 2.1.0 精准走时版 | 手动对时、离线补偿、保留节能功能 | [下载 ZIP](K3Clock-2.1.0-install.zip?raw=1) |
-| [2.0.0 节能版](https://github.com/Oxyshare/Minutes/tree/k3clock-v2.0.0/K3Clock) | 保留节能功能的历史版本 | [下载 ZIP](https://github.com/Oxyshare/Minutes/raw/refs/tags/k3clock-v2.0.0/K3Clock/K3Clock-Eco-install.zip) |
-| [1.0.0 初版](https://github.com/Oxyshare/Minutes/tree/k3clock-v1.0.0/K3Clock) | 对照测试、兼容性排查或回退 | [下载 ZIP](https://github.com/Oxyshare/Minutes/raw/refs/tags/k3clock-v1.0.0/K3Clock/K3Clock-install.zip) |
+| v2.1.1 | 手动对时、离线补偿、保留节能功能 | [下载 ZIP](K3Clock-2.1.1-install.zip?raw=1) |
+| [v2.1.0](https://github.com/Oxyshare/Minutes/tree/k3clock-v2.1.0/K3Clock) | 回退到上次发布的版本 | [下载 ZIP](https://github.com/Oxyshare/Minutes/raw/refs/tags/k3clock-v2.1.0/K3Clock/K3Clock-2.1.0-install.zip) |
+| [v2.0.0](https://github.com/Oxyshare/Minutes/tree/k3clock-v2.0.0/K3Clock) | 保留节能功能的历史版本 | [下载 ZIP](https://github.com/Oxyshare/Minutes/raw/refs/tags/k3clock-v2.0.0/K3Clock/K3Clock-Eco-install.zip) |
+| [v1.0.0](https://github.com/Oxyshare/Minutes/tree/k3clock-v1.0.0/K3Clock) | 对照测试、兼容性排查或回退 | [下载 ZIP](https://github.com/Oxyshare/Minutes/raw/refs/tags/k3clock-v1.0.0/K3Clock/K3Clock-install.zip) |
 
 查看[版本记录、各版离线安装器和回退步骤](CHANGELOG.md)及[下载文件校验值](SHA256SUMS)。
 
 ## 安装或升级
 
 1. 退出 KOReader，用 USB 数据线连接电脑。
-2. 下载[离线安装器](K3Clock-2.1.0-Setup.html?raw=1)，用新版桌面 Chrome 或 Edge 打开。选择 Kindle 盘里的 `koreader` 文件夹，核对目标后安装。也可解压[手动安装包](K3Clock-2.1.0-install.zip?raw=1)，将 `k3clock.koplugin` 放入 `koreader/plugins/`。手动升级前请把原插件移到电脑备份。
-3. 安全弹出 Kindle，断开数据线，启动 KOReader，选择「工具 → 更多工具 → 纸上时钟 K3 · 精准走时版」。
+2. 下载[离线安装器](K3Clock-2.1.1-Setup.html?raw=1)，用新版桌面 Chrome 或 Edge 打开。选择 Kindle 盘里的 `koreader` 文件夹，核对目标后安装。也可解压[手动安装包](K3Clock-2.1.1-install.zip?raw=1)，将 `k3clock.koplugin` 放入 `koreader/plugins/`。手动升级前请把原插件移到电脑备份。
+3. 安全弹出 Kindle，断开数据线，启动 KOReader，选择「工具 → 更多工具 → 纸上时钟 K3」。
 
 ## 第一次校时
 
@@ -34,4 +35,4 @@
 
 - [安装、按键与故障处理](k3clock/README.md)
 - [设计说明](k3clock/DESIGN.md) · [测试结果和复现步骤](k3clock/TESTS.md)
-- [插件源码](k3clock/k3clock.koplugin/) · [离线安装器源码](k3installer/) · [完整源码包](K3Clock-2.1.0-source.zip?raw=1)
+- [插件源码](k3clock/k3clock.koplugin/) · [离线安装器源码](k3installer/) · [完整源码包](K3Clock-2.1.1-source.zip?raw=1)
