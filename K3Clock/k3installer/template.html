@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>纸上时钟 K3 · 离线安装</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#172234;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+main{background:white;max-width:640px;margin:clamp(20px,9vh,90px) auto;padding:clamp(20px,6vw,44px);border-radius:16px;box-shadow:0 6px 26px #0f294511}
+header{display:flex;align-items:center;gap:16px}h1{font-size:27px;line-height:1.25;margin:0 0 4px}small,footer{color:#58677b;font-size:14px}
+ol{padding-left:1.6em;margin:26px 0}li{margin:10px 0}code{font-size:15px;overflow-wrap:anywhere}
+button{border:none;border-radius:8px;font:inherit;font-weight:600;padding:11px 22px;cursor:pointer;color:#fff;background:#1668df}
+button:hover{background:#0c54c3}button:disabled{opacity:.6;cursor:wait}button.secondary{background:#edf3fc;color:#135ec4;margin-left:8px}
+#msg{background:#eff6ff;padding:14px 18px;margin:20px 0;border-radius:8px;white-space:pre-line;overflow-wrap:anywhere;font-size:15px}
+#msg.ok{color:#155d3b;background:#eaf8ee}#msg.error{background:#fff2ec;color:#90361b}footer{border-top:1px solid #e9edf2;margin-top:26px;padding-top:18px}
+</style>
+<main>
+<header><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="24" fill="none" stroke="#172234" stroke-width="3"/><path d="M16 20L27 27L41 14" stroke="#172234" stroke-width="4" fill="none"/><circle cx="27" cy="27" r="3" fill="#1668df"/></svg>
+<div><h1>纸上时钟 K3</h1><small>Kindle Keyboard · KOReader 离线安装</small></div></header>
+<ol>
+<li>退出 Kindle 上的 KOReader，用 USB 数据线连接电脑。</li>
+<li>在 Kindle 盘中选中已有的 <b>koreader</b> 文件夹，里面应有 <code>reader.lua</code> 和 <code>plugins</code>。</li>
+<li>核对目标后点击安装，允许浏览器保存更改。完成后再安全弹出设备。</li>
+</ol>
+<div id="msg" role="status" aria-live="polite">等待选择文件夹。安装过程无需联网。</div>
+<button id="pick">选择 KOReader 文件夹</button><button id="install" hidden>安装并校验</button>
+<footer>插件已内置。仅写入 <code>plugins/k3clock.koplugin/</code>，已有不同内容时停止。所有文件会在写入后重新读取并校验 SHA-256。</footer>
+</main>
+<script>
+'use strict';
+const files=/*PAYLOAD*/;
+const name='k3clock.koplugin';
+const pick=document.querySelector('#pick'), install=document.querySelector('#install'), msg=document.querySelector('#msg');
+let selected;
+function tell(text,style=''){ msg.textContent=text; msg.className=style; }
+function reset(){selected=null;install.hidden=true;pick.className='';pick.textContent='选择 KOReader 文件夹';}
+async function digest(data){
+ const hash=await crypto.subtle.digest('SHA-256',data);
+ return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function optional(action){
+ try{return await action();}catch(e){if(e.name!=='NotFoundError')throw e;return null;}
+}
+async function check(folder,spec){
+ const handle=await optional(()=>folder.getFileHandle(spec.name));
+ if(!handle)return false;
+ const f=await handle.getFile();
+ if(f.size!==spec.size || await digest(await f.arrayBuffer())!==spec.sha)
+  throw Error('文件 '+spec.name+' 与安装包不一致。已停止，请先备份原插件并将旧插件目录移出 plugins，再重试。');
+ return true;
+}
+async function inspect(root){
+ const reader=await optional(()=>root.getFileHandle('reader.lua'));
+ const plugins=await optional(()=>root.getDirectoryHandle('plugins'));
+ if(!reader || !plugins)throw Error('未同时找到 reader.lua 和 plugins。请选择 Kindle 盘里已有的 koreader 文件夹。');
+ const folder=await optional(()=>plugins.getDirectoryHandle(name));
+ const missing=[];
+ for(const spec of files)if(!folder || !await check(folder,spec))missing.push(spec);
+ return {plugins,folder,missing};
+}
+const done='8 个插件文件已全部校验通过。\n请安全弹出 Kindle，断开数据线，启动 KOReader，打开「工具 → 更多工具 → 纸上时钟 K3」。\n中键切换表盘，R / L 旋转，Back 退出。';
+function report(e){
+ reset();
+ const map={NotAllowedError:'没有文件夹读写权限。请重新选择并允许访问。',SecurityError:'浏览器限制了文件访问。请将本页保存到电脑后，用新版 Chrome 或 Edge 单独打开。',NoModificationAllowedError:'设备可能只读或文件被占用。请退出 KOReader 后重试。',QuotaExceededError:'设备可用空间不足。',TypeMismatchError:'所选目录中的同名文件或文件夹类型不正确，请检查目标目录。'};
+ tell((map[e.name] || e.message || String(e))+'\n未完成安装。可重新选择目录检查文件。','error');
+}
+pick.onclick=async()=>{
+ reset();pick.disabled=true;
+ try{
+  const root=await window.showDirectoryPicker({mode:'read',id:'k3clock'});
+  tell('正在检查 KOReader 目录和已有文件…');
+  const {missing}=await inspect(root);
+  if(!missing.length){tell('所选目录已安装此版本。'+done,'ok');return;}
+  selected=root;
+  tell('目标为 '+root.name+'/plugins/'+name+'/\n待写入 '+missing.length+' 个文件。请确认选择的是 Kindle 盘上的文件夹。');
+  pick.className='secondary';pick.textContent='重新选择';install.hidden=false;
+ }catch(e){if(e.name==='AbortError')tell('已取消选择，没有写入文件。');else report(e);}
+ finally{pick.disabled=false;}
+};
+install.onclick=async()=>{
+ if(!selected)return;
+ const root=selected;
+ pick.disabled=install.disabled=true;
+ try{
+  if(await root.requestPermission({mode:'readwrite'})!=='granted')throw Error('未获写入授权，未写入文件。');
+  const {plugins,folder,missing}=await inspect(root);
+  const content=[];
+  for(const spec of missing){
+   const compressed=Uint8Array.from(atob(spec.data),c=>c.charCodeAt(0));
+   const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+   const bytes=await new Response(stream).arrayBuffer();
+   if(bytes.byteLength!==spec.size || await digest(bytes)!==spec.sha)throw Error('内置文件校验失败，请重新下载本安装页。');
+   content.push({spec,bytes});
+  }
+  const target=folder || await plugins.getDirectoryHandle(name,{create:true});
+  for(const {spec,bytes} of content){
+   tell('正在写入并校验 '+spec.name+'，请保持连接。');
+   if(await check(target,spec))continue;
+   const handle=await target.getFileHandle(spec.name,{create:true});
+   const writer=await handle.createWritable();
+   try{await writer.write(bytes);await writer.close();}
+   catch(e){await writer.abort().catch(()=>{});throw e;}
+   if(!await check(target,spec))throw Error('无法回读 '+spec.name);
+  }
+  if((await inspect(root)).missing.length)throw Error('回读时发现文件缺失。');
+  tell(done,'ok');reset();
+ }catch(e){report(e);}
+ finally{pick.disabled=install.disabled=false;}
+};
+install.after(pick);
+if(!window.showDirectoryPicker || !window.DecompressionStream || !window.crypto?.subtle){
+ pick.disabled=true;tell('请将此文件下载到电脑，用新版桌面 Chrome 或 Edge 打开。聊天预览窗口、Safari 和 Firefox 不支持此安装方式。','error');
+}
+</script></html>
