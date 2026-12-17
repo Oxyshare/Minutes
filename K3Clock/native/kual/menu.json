@@ -1,0 +1,10 @@
+{
+  "items": [{
+    "name": "K3Clock",
+    "items": [
+      {"name": "Start clock", "action": "/mnt/us/extensions/k3clock/start.sh", "exitmenu": true, "refresh": false, "status": false},
+      {"name": "Check hardware", "action": "/mnt/us/extensions/k3clock/start.sh", "params": "--probe", "exitmenu": false, "status": false},
+      {"name": "Start with system sleep", "action": "/mnt/us/extensions/k3clock/start.sh", "params": "--system-sleep", "exitmenu": true, "refresh": false, "status": false}
+    ]
+  }]
+}

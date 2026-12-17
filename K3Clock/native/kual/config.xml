@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension>
+  <information>
+    <name>K3Clock</name>
+    <version>3.0.2</version>
+    <author>K3Clock</author>
+    <id>K3Clock</id>
+  </information>
+  <menus><menu type="json">menu.json</menu></menus>
+</extension>
